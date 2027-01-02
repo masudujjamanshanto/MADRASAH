@@ -148,4 +148,24 @@ with check (
   )
 );
 
+
+-- Automatically make the creator the first owner of a new institution.
+create or replace function public.add_institution_creator_as_owner()
+returns trigger
+language plpgsql security definer
+set search_path = public
+as $
+begin
+  insert into public.institution_memberships (institution_id, user_id, role)
+  values (new.id, new.created_by, 'owner')
+  on conflict (institution_id, user_id) do nothing;
+  return new;
+end;
+$;
+
+drop trigger if exists institution_creator_owner on public.institutions;
+create trigger institution_creator_owner
+after insert on public.institutions
+for each row execute function public.add_institution_creator_as_owner();
+
 -- Do not expose service_role keys in browser code. RLS is mandatory for client access.
